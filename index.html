@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#080a16">
+<title>Mooney</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1000px 620px at 50% -18%, #1f2a58 0%, rgba(31,42,88,0) 62%),
+      radial-gradient(760px 520px at 105% 112%, #2c1f52 0%, rgba(44,31,82,0) 58%),
+      #080a16;
+    color:#e9edff;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+    user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+  }
+  .app{
+    height:100%;display:flex;flex-direction:column;align-items:center;
+    padding:10px 14px 12px;gap:9px;max-width:780px;margin:0 auto;
+  }
+  .hud{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px}
+  .brand{
+    font-size:clamp(17px,4.6vw,25px);font-weight:900;letter-spacing:.2em;
+    background:linear-gradient(180deg,#ffeeb4 0%,#f6c445 55%,#cf8f14 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));
+    white-space:nowrap;
+  }
+  .score{display:flex;align-items:center;gap:9px}
+  .coin-static{
+    width:38px;height:38px;border-radius:50%;flex:0 0 auto;
+    background:radial-gradient(circle at 32% 27%, #ffeeb4, #f6c445 46%, #d99a17 100%);
+    border:3px solid #b4791a;
+    box-shadow:0 0 0 2px rgba(255,224,138,.3), 0 4px 12px rgba(0,0,0,.45), inset 0 -3px 7px rgba(140,90,10,.5);
+    display:flex;align-items:center;justify-content:center;
+    color:#8a5c07;font-weight:900;font-size:18px;line-height:1;
+    text-shadow:0 1px 0 rgba(255,255,255,.4);
+  }
+  .coin-static.pop{animation:pop .55s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.4) rotate(-10deg)}100%{transform:scale(1)}}
+  .score-txt{text-align:right;line-height:1.05}
+  .score-label{font-size:8.5px;letter-spacing:.18em;color:#8e97c2;font-weight:700}
+  .score-val{font-size:24px;font-weight:900;color:#ffd66b;text-shadow:0 0 16px rgba(255,205,80,.4)}
+  .score-val.bump{animation:bump .35s ease}
+  @keyframes bump{0%{transform:scale(1)}45%{transform:scale(1.3)}100%{transform:scale(1)}}
+
+  .stats{display:flex;gap:8px;width:100%;max-width:560px}
+  .pill{flex:1 1 0;min-width:0;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:6px 4px;text-align:center}
+  .pill-k{display:block;font-size:8.5px;letter-spacing:.14em;color:#8e97c2;font-weight:700}
+  .pill-v{display:block;font-size:15px;font-weight:800;color:#eef1ff;margin-top:1px}
+
+  .stage{position:relative;flex:0 0 auto;line-height:0}
+  canvas{display:block;border-radius:16px;touch-action:none;user-select:none;-webkit-user-select:none}
+
+  .banner{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.92);
+    text-align:center;pointer-events:none;opacity:0;transition:opacity .28s ease, transform .28s ease;
+    background:rgba(9,12,28,.86);border:1px solid rgba(246,196,69,.4);border-radius:16px;
+    padding:14px 22px;line-height:1.35;box-shadow:0 12px 40px rgba(0,0,0,.5);
+  }
+  .banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  .banner-title{font-size:clamp(20px,5vw,30px);font-weight:900;letter-spacing:.12em;color:#ffd66b}
+  .banner-sub{font-size:clamp(11px,2.8vw,14px);color:#aab3dd;margin-top:6px;max-width:260px}
+
+  .overlay{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(7,9,20,.87);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+    border-radius:16px;opacity:0;pointer-events:none;transition:opacity .3s ease;padding:16px;
+  }
+  .overlay.on{opacity:1;pointer-events:auto}
+  .panel{text-align:center;line-height:1.5;max-width:340px}
+  .panel-title{font-size:clamp(24px,6.5vw,38px);font-weight:900;letter-spacing:.14em;
+    background:linear-gradient(180deg,#ffeeb4,#f6c445 55%,#cf8f14);
+    -webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:10px}
+  .panel-text{font-size:clamp(12px,3.2vw,14.5px);color:#c3c9ee}
+  .panel-sub{font-size:11.5px;letter-spacing:.1em;color:#8e97c2;margin-top:12px;font-weight:700}
+  .btn{
+    margin-top:16px;border:0;cursor:pointer;border-radius:999px;
+    padding:12px 34px;font-size:15px;font-weight:900;letter-spacing:.14em;color:#3a2703;
+    background:linear-gradient(180deg,#ffeeb4,#f6c445 60%,#e0a71f);
+    box-shadow:0 6px 18px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.6);
+    transition:transform .12s ease, filter .12s ease;touch-action:manipulation;
+  }
+  .btn:active{transform:scale(.96);filter:brightness(1.05)}
+
+  .foot{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px}
+  .hint{font-size:11px;color:#7e86ad;line-height:1.35}
+  .snd{
+    flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.06);color:#aab3dd;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;padding:0;touch-action:manipulation;
+  }
+  .snd.off{color:#5b6284}
+  .snd .slash{display:none}
+  .snd.off .slash{display:block}
+  .snd.off .wave{display:none}
+
+  .fly-layer{position:fixed;inset:0;pointer-events:none;z-index:50;display:none;perspective:700px}
+  .fly-layer.on{display:block}
+  .fly-coin{position:absolute;left:0;top:0;width:38px;height:38px;perspective:700px;will-change:transform}
+  .coin-3d{position:absolute;inset:0;transform-style:preserve-3d;animation:coinspin 1.15s linear infinite}
+  @keyframes coinspin{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}
+  .coin-face{
+    position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:17px;color:#8a5c07;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    background:radial-gradient(circle at 32% 27%, #ffeeb4, #f6c445 46%, #d99a17 100%);
+    border:3px solid #b4791a;
+    box-shadow:inset 0 -3px 7px rgba(140,90,10,.5), 0 5px 16px rgba(0,0,0,.5);
+    text-shadow:0 1px 0 rgba(255,255,255,.4);
+  }
+  .coin-face.back{transform:rotateY(180deg)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hud">
+    <div class="brand">MOONEY</div>
+    <div class="score">
+      <div class="coin-static" id="hudCoin">X</div>
+      <div class="score-txt">
+        <div class="score-label">TOTAL SCORE</div>
+        <div class="score-val" id="scoreVal">0</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="pill"><span class="pill-k">LEVEL</span><span class="pill-v" id="levelVal">1</span></div>
+    <div class="pill"><span class="pill-k">RINGS</span><span class="pill-v" id="ringsVal">0/20</span></div>
+    <div class="pill"><span class="pill-k">BALLS</span><span class="pill-v" id="ballsVal">0</span></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="game"></canvas>
+    <div class="banner" id="banner">
+      <div class="banner-title" id="bannerTitle">LEVEL 1</div>
+      <div class="banner-sub" id="bannerSub"></div>
+    </div>
+    <div class="overlay on" id="overlay">
+      <div class="panel">
+        <div class="panel-title" id="ovTitle">MOONEY</div>
+        <div class="panel-text" id="ovText"></div>
+        <button class="btn" id="ovBtn" type="button">PLAY</button>
+        <div class="panel-sub" id="ovSub"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span class="hint">Drag a ball into an empty ring &middot; Catch it before it fades away</span>
+    <button class="snd" id="sndBtn" type="button" aria-label="Toggle sound">
+      <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 9.5v5h3.6L13 19V5L7.6 9.5H4z" fill="currentColor"></path>
+        <path class="wave" d="M16.2 9.2a4.2 4.2 0 0 1 0 5.6" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"></path>
+        <path class="wave" d="M18.6 6.8a7.6 7.6 0 0 1 0 10.4" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"></path>
+        <line class="slash" x1="16" y1="8.5" x2="21" y2="15.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"></line>
+      </svg>
+    </button>
+  </footer>
+</div>
+
+<div class="fly-layer" id="flyLayer" aria-hidden="true">
+  <div class="fly-coin" id="flyCoin">
+    <div class="coin-3d" id="coin3d">
+      <div class="coin-face front">X</div>
+      <div class="coin-face back">Y</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var TAU = Math.PI * 2;
+  var FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  var STORE_KEY = 'mooney.totalScore';
+  var COIN_PX = 38;
+
+  // level: speed px/s, pool = total balls for the level, maxAlive = balls on screen,
+  // spawnEvery = seconds between spawns, life = seconds before a ball fades away
+  var LEVELS = [
+    { speed: 70,  pool: 55, maxAlive: 7,  spawnEvery: 0.55, life: 13 },
+    { speed: 100, pool: 45, maxAlive: 7,  spawnEvery: 0.50, life: 12 },
+    { speed: 135, pool: 36, maxAlive: 6,  spawnEvery: 0.45, life: 11 },
+    { speed: 175, pool: 29, maxAlive: 6,  spawnEvery: 0.40, life: 10 },
+    { speed: 235, pool: 20, maxAlive: 20, spawnEvery: 0.16, life: 14 }
+  ];
+  var TIPS = [
+    'Warm up - take your time',
+    'Faster balls, smaller supply',
+    'Even faster - grab them quickly',
+    'Balls are scarce - do not miss any',
+    'FINAL - 20 balls appear once, catch them all'
+  ];
+  var PALETTE = [
+    [239, 83, 80], [66, 165, 245], [171, 71, 188], [38, 166, 154], [255, 167, 38],
+    [102, 187, 106], [236, 64, 122], [92, 107, 192], [0, 188, 212], [240, 98, 146]
+  ];
+  var GOLD = [255, 203, 71];
+  var LEVEL_BONUS = 20;
+  var GOLD_TIME = 0.75;
+  var EXIT_DUR = 1.0;
+
+  var clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+  var easeInOut = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+  var lerp = function (a, b, t) { return a + (b - a) * t; };
+  var shade = function (c, k) {
+    return 'rgb(' + Math.round(c[0] * k) + ',' + Math.round(c[1] * k) + ',' + Math.round(c[2] * k) + ')';
+  };
+  var css = function (c) { return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; };
+
+  // ---------------------------------------------------------------- DOM
+  var stage = document.getElementById('stage');
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var overlay = document.getElementById('overlay');
+  var ovTitle = document.getElementById('ovTitle');
+  var ovText = document.getElementById('ovText');
+  var ovSub = document.getElementById('ovSub');
+  var ovBtn = document.getElementById('ovBtn');
+  var banner = document.getElementById('banner');
+  var bannerTitle = document.getElementById('bannerTitle');
+  var bannerSub = document.getElementById('bannerSub');
+  var scoreVal = document.getElementById('scoreVal');
+  var levelVal = document.getElementById('levelVal');
+  var ringsVal = document.getElementById('ringsVal');
+  var ballsVal = document.getElementById('ballsVal');
+  var hudCoin = document.getElementById('hudCoin');
+  var flyLayer = document.getElementById('flyLayer');
+  var flyCoin = document.getElementById('flyCoin');
+  var sndBtn = document.getElementById('sndBtn');
+
+  // ---------------------------------------------------------------- state
+  var S = 0, dpr = 1;
+  var ringR = 15, ringW = 4, ballR = 15;
+  var sq0 = 0, sq1 = 0, minX = 0, maxX = 0, minY = 0, maxY = 0;
+  var slots = [];
+  var rings = new Array(20).fill(null);
+  var balls = [];
+  var drag = null;
+  var state = 'menu'; // menu | levelIntro | playing | gold | exit | token | failed | victory
+  var level = 0;
+  var spawned = 0, expired = 0, placed = 0;
+  var score = 0, levelStartScore = 0;
+  var spawnTimer = 0, goldT = 0, goldP = 0, exitT = 0;
+  var ovAction = null;
+  var introTimer = null;
+  var soundOn = true;
+  var lastTs = 0;
+
+  // ---------------------------------------------------------------- sound
+  var actx = null;
+  function ac() {
+    if (!soundOn) return null;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      return actx;
+    } catch (e) { return null; }
+  }
+  function tone(freq, dur, type, vol, delay) {
+    var a = ac(); if (!a) return;
+    type = type || 'sine'; vol = vol || 0.06; delay = delay || 0;
+    var t0 = a.currentTime + delay;
+    var o = a.createOscillator(), g = a.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  var sfx = {
+    pick: function () { tone(520, 0.08, 'triangle', 0.045); },
+    place: function () { tone(680, 0.10, 'sine', 0.07); tone(920, 0.13, 'sine', 0.05, 0.05); },
+    lost: function () { tone(210, 0.22, 'sawtooth', 0.035); },
+    gold: function () { tone(523, 0.14, 'triangle', 0.07); tone(659, 0.14, 'triangle', 0.07, 0.13); tone(784, 0.16, 'triangle', 0.07, 0.26); tone(1046, 0.3, 'triangle', 0.07, 0.39); },
+    land: function () { tone(1046, 0.16, 'sine', 0.07); tone(1568, 0.3, 'sine', 0.06, 0.09); },
+    fail: function () { tone(300, 0.2, 'square', 0.05); tone(150, 0.4, 'square', 0.05, 0.18); },
+    win: function () { tone(660, 0.15, 'triangle', 0.07); tone(880, 0.15, 'triangle', 0.07, 0.14); tone(990, 0.15, 'triangle', 0.07, 0.28); tone(1320, 0.45, 'triangle', 0.07, 0.42); }
+  };
+
+  // ---------------------------------------------------------------- score store
+  function loadScore() {
+    try { var v = parseInt(window.localStorage.getItem(STORE_KEY), 10); return isNaN(v) ? 0 : v; }
+    catch (e) { return 0; }
+  }
+  function saveScore() {
+    try { window.localStorage.setItem(STORE_KEY, String(score)); } catch (e) {}
+  }
+
+  // ---------------------------------------------------------------- layout
+  function buildSlots() {
+    var n = 6, a = sq0, b = sq1, sp = b - a, out = [], i, t;
+    for (i = 0; i < n; i++) { t = i / (n - 1); out.push({ x: a + t * sp, y: a }); }              // top L->R
+    for (i = 1; i < n; i++) { t = i / (n - 1); out.push({ x: b, y: a + t * sp }); }              // right T->B
+    for (i = 1; i < n; i++) { t = i / (n - 1); out.push({ x: b - t * sp, y: b }); }              // bottom R->L
+    for (i = 1; i < n - 1; i++) { t = i / (n - 1); out.push({ x: a, y: b - t * sp }); }          // left B->T
+    return out;
+  }
+
+  function layout(size) {
+    var old = S;
+    S = size;
+    ringR = clamp(S * 0.033, 11, 18);
+    ballR = ringR;
+    ringW = Math.max(3, ringR * 0.3);
+    var pad = ringR + 6;
+    sq0 = pad; sq1 = S - pad;
+    var inset = ballR + ringR + 4;
+    minX = sq0 + inset; maxX = sq1 - inset;
+    minY = sq0 + inset; maxY = sq1 - inset;
+    slots = buildSlots();
+    if (old > 0 && balls.length) {
+      var k = S / old;
+      for (var i = 0; i < balls.length; i++) {
+        var b = balls[i];
+        if (b.state === 'placed' && slots[b.slot]) {
+          b.x = slots[b.slot].x;
+          b.y = slots[b.slot].y;
+        } else {
+          b.x = clamp(b.x * k, 0, S);
+          b.y = clamp(b.y * k, 0, S);
+        }
+      }
+    }
+  }
+
+  function resize() {
+    var chrome = document.querySelector('.hud').offsetHeight +
+                 document.querySelector('.stats').offsetHeight +
+                 document.querySelector('.foot').offsetHeight;
+    var vw = document.documentElement.clientWidth;
+    var vh = document.documentElement.clientHeight;
+    var size = Math.min(vw - 28, vh - chrome - 40, 560);
+    size = Math.max(230, Math.floor(size));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    stage.style.width = size + 'px';
+    stage.style.height = size + 'px';
+    canvas.style.width = size + 'px';
+    canvas.style.height = size + 'px';
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    layout(size);
+  }
+
+  // ---------------------------------------------------------------- HUD
+  function updateHUD(bumpScore) {
+    var cfg = LEVELS[level];
+    levelVal.textContent = String(level + 1);
+    ringsVal.textContent = placed + '/20';
+    ballsVal.textContent = String(Math.max(0, cfg.pool - placed - expired));
+    scoreVal.textContent = String(score);
+    if (bumpScore) {
+      scoreVal.classList.remove('bump');
+      void scoreVal.offsetWidth;
+      scoreVal.classList.add('bump');
+    }
+  }
+
+  function showOverlay(o) {
+    ovTitle.textContent = o.title;
+    ovText.innerHTML = o.text;
+    ovSub.innerHTML = o.sub || '';
+    ovBtn.textContent = o.btn;
+    ovAction = o.action;
+    overlay.classList.add('on');
+  }
+  function hideOverlay() { overlay.classList.remove('on'); ovAction = null; }
+
+  function showBanner(title, sub) {
+    bannerTitle.textContent = title;
+    bannerSub.textContent = sub;
+    banner.classList.add('on');
+  }
+  function hideBanner() { banner.classList.remove('on'); }
+
+  // ---------------------------------------------------------------- game flow
+  function startGame() {
+    score = loadScore();
+    startLevel(0);
+  }
+
+  function startLevel(i) {
+    clearTimeout(introTimer);
+    level = i;
+    var cfg = LEVELS[level];
+    balls = [];
+    rings = new Array(20).fill(null);
+    drag = null;
+    spawned = 0; expired = 0; placed = 0;
+    levelStartScore = score;
+    spawnTimer = 0.35;
+    goldT = 0; goldP = 0; exitT = 0;
+    state = 'levelIntro';
+    updateHUD();
+    showBanner(level === LEVELS.length - 1 ? 'FINAL LEVEL' : 'LEVEL ' + (level + 1), TIPS[level]);
+    introTimer = setTimeout(function () {
+      hideBanner();
+      state = 'playing';
+    }, 1600);
+  }
+
+  function spawnBall(cfg) {
+    var num = spawned + 1;
+    var color = PALETTE[(num - 1) % PALETTE.length];
+    var x = 0, y = 0, ok = false, k, i;
+    for (k = 0; k < 30 && !ok; k++) {
+      x = minX + Math.random() * (maxX - minX);
+      y = minY + Math.random() * (maxY - minY);
+      ok = true;
+      for (i = 0; i < balls.length; i++) {
+        var b = balls[i];
+        if (b.state === 'fading') continue;
+        if (Math.hypot(b.x - x, b.y - y) < ballR * 2 + 2) { ok = false; break; }
+      }
+    }
+    var ang = Math.random() * TAU;
+    var sp = cfg.speed * (0.85 + Math.random() * 0.3);
+    balls.push({
+      x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+      color: color, num: num, life: cfg.life, maxLife: cfg.life,
+      state: 'moving', fadeT: 0, slot: -1, placedOrder: 0
+    });
+    spawned++;
+  }
+
+  function onAllFilled() {
+    state = 'gold';
+    goldT = 0; goldP = 0;
+    drag = null;
+    sfx.gold();
+  }
+
+  function startExit() {
+    state = 'exit';
+    exitT = 0;
+    goldP = 1;
+    rings = new Array(20).fill(null);
+    for (var i = 0; i < balls.length; i++) {
+      if (balls[i].state !== 'placed') { balls[i].state = 'fading'; balls[i].fadeT = 0; }
+    }
+  }
+
+  function startToken() {
+    state = 'token';
+    balls = [];
+    updateHUD();
+
+    var r = stage.getBoundingClientRect();
+    var cx = r.left + r.width / 2;
+    var cy = r.top + r.height / 2;
+    var startScale = clamp(S * 0.0052, 1.9, 2.7);
+
+    flyCoin.style.transition = 'none';
+    flyCoin.style.transform = 'translate(' + (cx - COIN_PX / 2) + 'px,' + (cy - COIN_PX / 2) + 'px) scale(' + startScale + ')';
+    flyLayer.classList.add('on');
+    void flyCoin.offsetWidth;
+
+    setTimeout(flyToken, 1700);
+  }
+
+  function flyToken() {
+    if (state !== 'token') return;
+    var hr = hudCoin.getBoundingClientRect();
+    var tx = hr.left + hr.width / 2;
+    var ty = hr.top + hr.height / 2;
+    flyCoin.style.transition = 'transform .8s cubic-bezier(.5,.05,.3,1)';
+    flyCoin.style.transform = 'translate(' + (tx - COIN_PX / 2) + 'px,' + (ty - COIN_PX / 2) + 'px) scale(1)';
+    setTimeout(landToken, 830);
+  }
+
+  function landToken() {
+    flyLayer.classList.remove('on');
+    hudCoin.classList.remove('pop');
+    void hudCoin.offsetWidth;
+    hudCoin.classList.add('pop');
+    score += LEVEL_BONUS;
+    saveScore();
+    updateHUD(true);
+    sfx.land();
+
+    if (level < LEVELS.length - 1) {
+      startLevel(level + 1);
+    } else {
+      victory();
+    }
+  }
+
+  function failLevel() {
+    state = 'failed';
+    drag = null;
+    score = levelStartScore;
+    saveScore();
+    updateHUD(true);
+    sfx.fail();
+    showOverlay({
+      title: 'OUT OF BALLS',
+      text: 'You ran out of balls before filling all 20 rings.<br>Rings filled: ' + placed + '/20',
+      sub: 'TOTAL SCORE: ' + score,
+      btn: 'RETRY LEVEL',
+      action: function () { hideOverlay(); startLevel(level); }
+    });
+  }
+
+  function victory() {
+    state = 'victory';
+    sfx.win();
+    showOverlay({
+      title: 'MOONEY MASTERED!',
+      text: 'You collected all ' + LEVELS.length + ' golden tokens.',
+      sub: 'TOTAL SCORE: ' + score,
+      btn: 'PLAY AGAIN',
+      action: function () { hideOverlay(); startLevel(0); }
+    });
+  }
+
+  // ---------------------------------------------------------------- input
+  function pt(e) {
+    var r = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * (S / r.width),
+      y: (e.clientY - r.top) * (S / r.height)
+    };
+  }
+
+  function nearestEmpty(x, y) {
+    var best = -1, bd = Infinity;
+    for (var i = 0; i < 20; i++) {
+      if (rings[i]) continue;
+      var d = Math.hypot(slots[i].x - x, slots[i].y - y);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+
+  function tryPlace(b) {
+    var i = nearestEmpty(b.x, b.y);
+    if (i < 0) return false;
+    var p = slots[i];
+    if (Math.hypot(b.x - p.x, b.y - p.y) > ringR * 1.3) return false;
+    b.state = 'placed';
+    b.slot = i;
+    b.x = p.x; b.y = p.y;
+    b.vx = 0; b.vy = 0;
+    b.placedOrder = placed;
+    rings[i] = { color: b.color, num: b.num };
+    placed++;
+    score += 1;
+    saveScore();
+    updateHUD(true);
+    sfx.place();
+    if (placed >= 20) onAllFilled();
+    return true;
+  }
+
+  function releaseDrag() {
+    if (!drag) return;
+    var b = drag;
+    drag = null;
+    if (state !== 'playing' || !tryPlace(b)) {
+      if (b.state === 'dragged') {
+        b.state = 'moving';
+        b.x = clamp(b.x, minX, maxX);
+        b.y = clamp(b.y, minY, maxY);
+      }
+    }
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    if (state !== 'playing') return;
+    e.preventDefault();
+    var p = pt(e);
+    var best = null, bd = Infinity;
+    for (var i = 0; i < balls.length; i++) {
+      var b = balls[i];
+      if (b.state !== 'moving') continue;
+      var d = Math.hypot(b.x - p.x, b.y - p.y);
+      if (d <= ballR * 1.5 && d < bd) { bd = d; best = b; }
+    }
+    if (!best) return;
+    drag = best;
+    best.state = 'dragged';
+    best.offX = best.x - p.x;
+    best.offY = best.y - p.y;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    sfx.pick();
+  });
+
+  window.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    e.preventDefault();
+    var p = pt(e);
+    drag.x = clamp(p.x + drag.offX, 6, S - 6);
+    drag.y = clamp(p.y + drag.offY, 6, S - 6);
+  }, { passive: false });
+
+  window.addEventListener('pointerup', function () { releaseDrag(); });
+  window.addEventListener('pointercancel', function () { releaseDrag(); });
+
+  canvas.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  ovBtn.addEventListener('click', function () { if (ovAction) ovAction(); });
+
+  sndBtn.addEventListener('click', function () {
+    soundOn = !soundOn;
+    sndBtn.classList.toggle('off', !soundOn);
+    if (soundOn) tone(880, 0.1, 'sine', 0.05);
+  });
+
+  // ---------------------------------------------------------------- update
+  function updatePlaying(dt) {
+    var cfg = LEVELS[level];
+    var i, b;
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0 && spawned < cfg.pool) {
+      var alive = 0;
+      for (i = 0; i < balls.length; i++) {
+        if (balls[i].state === 'moving' || balls[i].state === 'dragged') alive++;
+      }
+      if (alive < cfg.maxAlive) {
+        spawnBall(cfg);
+        spawnTimer = cfg.spawnEvery;
+      } else {
+        spawnTimer = 0.1;
+      }
+    }
+
+    for (i = balls.length - 1; i >= 0; i--) {
+      b = balls[i];
+      if (b.state === 'moving') {
+        b.life -= dt;
+        if (b.life <= 0) {
+          b.state = 'fading';
+          b.fadeT = 0;
+          expired++;
+          updateHUD();
+          sfx.lost();
+          continue;
+        }
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (b.x < minX) { b.x = minX; b.vx = Math.abs(b.vx); }
+        else if (b.x > maxX) { b.x = maxX; b.vx = -Math.abs(b.vx); }
+        if (b.y < minY) { b.y = minY; b.vy = Math.abs(b.vy); }
+        else if (b.y > maxY) { b.y = maxY; b.vy = -Math.abs(b.vy); }
+      } else if (b.state === 'fading') {
+        b.fadeT += dt;
+        if (b.fadeT >= 0.4) balls.splice(i, 1);
+      }
+    }
+
+    // collisions between moving balls
+    for (i = 0; i < balls.length; i++) {
+      var a = balls[i];
+      if (a.state !== 'moving') continue;
+      for (var j = i + 1; j < balls.length; j++) {
+        var c = balls[j];
+        if (c.state !== 'moving') continue;
+        var dx = c.x - a.x, dy = c.y - a.y;
+        var d = Math.hypot(dx, dy);
+        var min = ballR * 2;
+        if (d === 0) d = 0.01;
+        if (d < min) {
+          var nx = dx / d, ny = dy / d;
+          var ov = (min - d) / 2;
+          a.x -= nx * ov; a.y -= ny * ov;
+          c.x += nx * ov; c.y += ny * ov;
+          var va = a.vx * nx + a.vy * ny;
+          var vc = c.vx * nx + c.vy * ny;
+          a.vx += (vc - va) * nx; a.vy += (vc - va) * ny;
+          c.vx += (va - vc) * nx; c.vy += (va - vc) * ny;
+          a.x = clamp(a.x, minX, maxX); a.y = clamp(a.y, minY, maxY);
+          c.x = clamp(c.x, minX, maxX); c.y = clamp(c.y, minY, maxY);
+        }
+      }
+    }
+
+    // fail check
+    if (placed < 20 && spawned >= cfg.pool) {
+      var any = false;
+      for (i = 0; i < balls.length; i++) {
+        if (balls[i].state === 'moving' || balls[i].state === 'dragged') { any = true; break; }
+      }
+      if (!any) { failLevel(); }
+    }
+  }
+
+  function update(dt) {
+    if (state === 'playing') {
+      updatePlaying(dt);
+    } else if (state === 'gold') {
+      goldT += dt;
+      goldP = clamp(goldT / 0.55, 0, 1);
+      if (goldT >= GOLD_TIME) startExit();
+    } else if (state === 'exit') {
+      exitT += dt;
+      for (var i = balls.length - 1; i >= 0; i--) {
+        var b = balls[i];
+        if (b.state === 'fading') {
+          b.fadeT += dt;
+          if (b.fadeT >= 0.45) balls.splice(i, 1);
+        }
+      }
+      if (exitT >= EXIT_DUR) startToken();
+    }
+  }
+
+  // ---------------------------------------------------------------- render
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawPanel() {
+    var w = S - 2 * sq0;
+    ctx.save();
+    rr(sq0, sq0, w, w, Math.max(10, S * 0.03));
+    var g = ctx.createLinearGradient(0, sq0, 0, sq1);
+    g.addColorStop(0, '#171e42');
+    g.addColorStop(1, '#0f1430');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(246,196,69,.38)';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRing(i, glow) {
+    var p = slots[i];
+    ctx.save();
+    if (glow > 0) {
+      ctx.shadowColor = 'rgba(255,205,80,' + (0.9 * glow).toFixed(3) + ')';
+      ctx.shadowBlur = 20 * glow;
+    }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, ringR - ringW / 2, 0, TAU);
+    ctx.lineWidth = ringW;
+    ctx.strokeStyle = glow > 0
+      ? 'rgba(255,219,130,' + (0.6 + 0.4 * glow).toFixed(3) + ')'
+      : 'rgba(240,190,90,.92)';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawNumber(txt, x, y, size) {
+    ctx.font = '800 ' + size + 'px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(2.4, size * 0.24);
+    ctx.strokeStyle = 'rgba(8,10,22,.82)';
+    ctx.strokeText(txt, x, y);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(txt, x, y);
+  }
+
+  function drawBall(b, ts) {
+    var a = 1, s = 1, px = b.x, py = b.y, col = b.color;
+
+    if (b.state === 'fading') {
+      a = clamp(1 - b.fadeT / 0.4, 0, 1);
+      s = 1 + b.fadeT * 0.5;
+    }
+    if (state === 'gold' && b.state === 'placed') {
+      col = [
+        Math.round(lerp(b.color[0], GOLD[0], goldP)),
+        Math.round(lerp(b.color[1], GOLD[1], goldP)),
+        Math.round(lerp(b.color[2], GOLD[2], goldP))
+      ];
+    } else if (state === 'exit' && b.state === 'placed') col = GOLD;
+
+    if (state === 'exit' && b.state === 'placed') {
+      var k = clamp((exitT - b.placedOrder * 0.018) / 0.55, 0, 1);
+      var e = easeInOut(k);
+      px = lerp(slots[b.slot].x, S / 2, e);
+      py = lerp(slots[b.slot].y, S / 2, e);
+      s = 1 - e;
+      if (s <= 0.02) return;
+    }
+
+    if (b.state === 'dragged') { s *= 1.13; }
+
+    // lifetime ring (only while in play)
+    if ((b.state === 'moving' || b.state === 'dragged') && state === 'playing') {
+      var frac = clamp(b.life / b.maxLife, 0, 1);
+      var lc = frac > 0.5 ? '#8bc34a' : (frac > 0.25 ? '#ffb300' : '#ff5252');
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, ballR + 5, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = lc;
+      ctx.globalAlpha = 0.95;
+      ctx.stroke();
+      ctx.restore();
+      if (frac < 0.2) a *= 0.62 + 0.38 * Math.sin(ts * 0.02);
+    }
+
+    if (a <= 0) return;
+
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(px, py);
+    ctx.scale(s, s);
+    if (b.state === 'dragged') {
+      ctx.shadowColor = 'rgba(0,0,0,.55)';
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 5;
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, ballR - ringW / 2, 0, TAU);
+    ctx.fillStyle = css(col);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.lineWidth = ringW;
+    ctx.strokeStyle = shade(col, 0.62);
+    ctx.stroke();
+    drawNumber(String(b.num), 0, 0, Math.max(9, ballR * 0.8));
+    ctx.restore();
+  }
+
+  function drawHint(ts) {
+    if (!drag) return;
+    var i = nearestEmpty(drag.x, drag.y);
+    if (i < 0) return;
+    var p = slots[i];
+    var d = Math.hypot(drag.x - p.x, drag.y - p.y);
+    var k = clamp(1 - (d - ringR) / (ringR * 3.2), 0, 1);
+    if (k <= 0) return;
+    var pulse = 0.75 + 0.25 * Math.sin(ts * 0.012);
+    ctx.save();
+    ctx.globalAlpha = 0.9 * k * pulse;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, ringR + 6 + (1 - k) * 9, 0, TAU);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#ffe08a';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function render(ts) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, S, S);
+
+    var dim = state === 'token' ? 0.5 : 1;
+    var glow = 0;
+    if (state === 'gold') glow = goldP;
+    else if (state === 'exit') glow = clamp(1 - exitT / 0.6, 0, 1);
+
+    ctx.save();
+    ctx.globalAlpha = dim;
+    drawPanel();
+    for (var i = 0; i < 20; i++) drawRing(i, glow);
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = dim;
+    var dragged = null;
+    for (var j = 0; j < balls.length; j++) {
+      if (balls[j].state === 'dragged') dragged = balls[j];
+      else drawBall(balls[j], ts);
+    }
+    if (dragged) drawBall(dragged, ts);
+    ctx.restore();
+
+    drawHint(ts);
+  }
+
+  // ---------------------------------------------------------------- loop
+  function loop(ts) {
+    var dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.05) : 0;
+    lastTs = ts;
+    update(dt);
+    render(ts);
+    window.requestAnimationFrame(loop);
+  }
+
+  // ---------------------------------------------------------------- init
+  var resizePending = false;
+  function onResize() {
+    if (resizePending) return;
+    resizePending = true;
+    window.requestAnimationFrame(function () {
+      resizePending = false;
+      resize();
+    });
+  }
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
+
+  score = loadScore();
+  resize();
+  updateHUD();
+  showOverlay({
+    title: 'MOONEY',
+    text: 'Drag a colored ball into an empty ring.<br>Fill all 20 rings to win a golden token.<br>Catch every ball before it fades away.',
+    sub: 'TOTAL SCORE: ' + score,
+    btn: 'PLAY',
+    action: function () { hideOverlay(); startGame(); }
+  });
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
